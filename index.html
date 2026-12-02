@@ -41,6 +41,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; }
   body {
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -193,6 +194,11 @@
   }
   .map-status button { border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
   .leaflet-container { font-family: inherit; }
+  /* Softer, modern map colours (and a dark map in dark mode) */
+  .leaflet-tile-pane { filter: saturate(.45) contrast(.95) brightness(1.03); }
+  @media (prefers-color-scheme: dark) {
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(.35) brightness(.85) contrast(.9); }
+  }
   .price-pin {
     background: var(--surface); color: var(--text); font-weight: 800; font-size: 12px;
     padding: 4px 8px; border-radius: 999px; white-space: nowrap; border: 2px solid var(--pin, #10b981);
@@ -270,7 +276,7 @@
   <footer>
     Prices: official Austrian fuel price database (<a href="https://www.spritpreisrechner.at" target="_blank" rel="noopener">E-Control Spritpreisrechner</a>).
     By law, prices are only published for the cheapest stations in an area, so some stations show no price.
-    Map: © OpenStreetMap contributors, © CARTO.
+    Map: © OpenStreetMap contributors.
   </footer>
 </div>
 
@@ -287,12 +293,11 @@ let selectedId = null;
 const markers = new Map();
 
 /* ---------- Map ---------- */
-const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 const map = L.map('map', { zoomControl: false }).setView([47.6, 13.8], 7);
 L.control.zoom({ position: 'topright' }).addTo(map);
-L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, {
-  maxZoom: 19, subdomains: 'abcd',
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>'
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
 
