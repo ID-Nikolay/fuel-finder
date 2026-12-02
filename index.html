@@ -129,7 +129,7 @@
   .hero .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
   .hero .price { font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin: 6px 0 2px; }
   .hero .price small { font-size: 16px; font-weight: 600; opacity: .8; margin-left: 4px; }
-  .hero .station { font-weight: 600; font-size: 15px; }
+  .hero .hero-name { font-weight: 600; font-size: 15px; }
   .hero .meta { font-size: 13px; opacity: .85; margin-top: 2px; }
   .hero .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; position: relative; z-index: 1; }
   .save-chip { background: rgba(255,255,255,.18); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; backdrop-filter: blur(6px); }
@@ -390,7 +390,7 @@ function render(fit) {
       <div class="card hero">
         <div class="label">Cheapest nearby</div>
         <div class="price">€ ${fmt(b.price)}<small>/ L</small></div>
-        <div class="station">${esc(b.name)}</div>
+        <div class="hero-name">${esc(b.name)}</div>
         <div class="meta">${esc(b.location.address)}, ${esc(b.location.city)} · ${b.km.toFixed(1)} km</div>
         <div class="row">
           ${save >= 0.005 ? `<span class="save-chip">€ ${fmt(save)} below local average</span>` : '<span></span>'}
