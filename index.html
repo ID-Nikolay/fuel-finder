@@ -2,221 +2,539 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
 <title>Fuel Finder Austria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  :root { --green:#1a7f4b; --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#6b7280; --line:#e5e7eb; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:16px 16px 8px; max-width:760px; margin:0 auto; }
-  h1 { margin:0 0 4px; font-size:22px; }
-  .sub { color:var(--muted); font-size:14px; margin:0; }
-  main { max-width:760px; margin:0 auto; padding:8px 16px 32px; }
-  .controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
-  .fuel { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--card); }
-  .fuel button { border:0; background:none; padding:10px 14px; font-size:15px; cursor:pointer; color:var(--text); }
-  .fuel button.active { background:var(--green); color:#fff; }
-  .btn { border:0; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; background:var(--green); color:#fff; }
-  .btn.secondary { background:var(--card); color:var(--text); border:1px solid var(--line); }
-  .search { display:flex; gap:8px; flex:1 1 260px; }
-  .search input { flex:1; padding:10px 12px; font-size:15px; border:1px solid var(--line); border-radius:10px; min-width:0; }
-  #map { height:300px; border-radius:12px; border:1px solid var(--line); margin-bottom:12px; }
-  #status { color:var(--muted); font-size:14px; margin:8px 0; min-height:20px; }
-  .list { display:flex; flex-direction:column; gap:8px; }
-  .station { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
-  .rank { width:28px; height:28px; border-radius:50%; background:#eef2f6; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:14px; flex:none; }
-  .station.best .rank { background:var(--green); color:#fff; }
-  .info { flex:1; min-width:0; }
-  .name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .addr { color:var(--muted); font-size:13px; }
-  .price { font-size:20px; font-weight:700; text-align:right; white-space:nowrap; }
-  .price small { display:block; font-size:12px; font-weight:400; color:var(--muted); }
-  .nav { font-size:13px; color:var(--green); text-decoration:none; white-space:nowrap; }
-  h2 { font-size:15px; margin:20px 0 8px; color:var(--muted); font-weight:600; }
-  footer { color:var(--muted); font-size:12px; margin-top:24px; line-height:1.5; }
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #eef1f7;
+    --text: #0f172a;
+    --muted: #64748b;
+    --line: rgba(15, 23, 42, .08);
+    --accent: #10b981;
+    --accent-2: #0ea5e9;
+    --accent-ink: #047857;
+    --cheap: #10b981;
+    --mid: #f59e0b;
+    --high: #ef4444;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+    --radius: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220;
+      --surface: #121a2b;
+      --surface-2: #1a2438;
+      --text: #e6ebf5;
+      --muted: #8b97ad;
+      --line: rgba(255,255,255,.07);
+      --accent-ink: #34d399;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 20px 40px; }
+
+  /* Header */
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 14px; flex: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; color: #fff;
+    box-shadow: 0 6px 18px rgba(16,185,129,.35);
+  }
+  .logo svg { width: 24px; height: 24px; }
+  h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+  .tagline { margin: 2px 0 0; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgba(16,185,129,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.55); } 70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: 420px 1fr; align-items: start; }
+    .side { position: sticky; top: 20px; }
+    #map { height: calc(100vh - 140px) !important; min-height: 520px; }
+  }
+
+  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); }
+
+  /* Controls */
+  .controls { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .search { display: flex; gap: 8px; }
+  .field {
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    background: var(--surface-2); border-radius: 12px; padding: 0 12px;
+    border: 1px solid transparent; transition: border-color .15s, background .15s;
+  }
+  .field:focus-within { border-color: var(--accent); background: var(--surface); }
+  .field svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+  .field input {
+    flex: 1; border: 0; background: none; outline: none; color: var(--text);
+    font: inherit; font-size: 15px; padding: 12px 0; min-width: 0;
+  }
+  .field input::placeholder { color: var(--muted); }
+  .icon-btn {
+    width: 46px; height: 46px; border-radius: 12px; border: 0; cursor: pointer; flex: none;
+    background: var(--text); color: var(--bg); display: grid; place-items: center;
+    transition: transform .1s, opacity .15s;
+  }
+  .icon-btn:active { transform: scale(.96); }
+  .icon-btn svg { width: 20px; height: 20px; }
+  .icon-btn.loading svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .segmented {
+    display: grid; grid-template-columns: repeat(3, 1fr); position: relative;
+    background: var(--surface-2); border-radius: 12px; padding: 4px;
+  }
+  .segmented button {
+    position: relative; z-index: 1; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted);
+    padding: 9px 0; border-radius: 9px; transition: color .2s;
+  }
+  .segmented button.active { color: var(--text); }
+  .segmented .thumb {
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3);
+    background: var(--surface); border-radius: 9px; box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    transition: transform .25s cubic-bezier(.3,.7,.4,1);
+  }
+
+  /* Best price hero */
+  .hero {
+    margin-top: 16px; padding: 18px; color: #fff; border: 0; position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #059669 0%, #0d9488 55%, #0284c7 100%);
+  }
+  .hero::after {
+    content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px;
+    border-radius: 50%; background: rgba(255,255,255,.08);
+  }
+  .hero .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+  .hero .price { font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin: 6px 0 2px; }
+  .hero .price small { font-size: 16px; font-weight: 600; opacity: .8; margin-left: 4px; }
+  .hero .station { font-weight: 600; font-size: 15px; }
+  .hero .meta { font-size: 13px; opacity: .85; margin-top: 2px; }
+  .hero .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; position: relative; z-index: 1; }
+  .save-chip { background: rgba(255,255,255,.18); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; backdrop-filter: blur(6px); }
+  .go-btn {
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    background: #fff; color: #065f46; font-weight: 700; font-size: 14px;
+    padding: 10px 14px; border-radius: 12px; white-space: nowrap;
+  }
+  .go-btn svg { width: 16px; height: 16px; }
+
+  /* List */
+  .list-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 4px 10px; }
+  .list-head h2 { font-size: 15px; font-weight: 700; margin: 0; }
+  .sort { display: flex; gap: 4px; background: var(--surface-2); padding: 3px; border-radius: 10px; }
+  .sort button { border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .sort button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .station {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer;
+    transition: transform .15s, border-color .15s;
+    animation: rise .35s both;
+  }
+  .station:hover { transform: translateY(-1px); border-color: rgba(16,185,129,.4); }
+  .station.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16,185,129,.15), var(--shadow); }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .rank {
+    width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; background: var(--surface-2); color: var(--muted);
+  }
+  .info { flex: 1; min-width: 0; }
+  .name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .addr { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .chip a { color: inherit; text-decoration: none; }
+  .chip.nav { color: var(--accent-ink); background: rgba(16,185,129,.12); }
+  .price-col { text-align: right; flex: none; }
+  .price-val { font-size: 18px; font-weight: 800; letter-spacing: -.02em; display: inline-flex; align-items: center; gap: 6px; }
+  .tier { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .diff { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .diff.best { color: var(--accent-ink); }
+
+  .muted-title { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin: 22px 4px 8px; }
+  .station.dim { opacity: .7; }
+
+  /* Empty + skeleton */
+  .empty { text-align: center; padding: 34px 20px; color: var(--muted); font-size: 14px; }
+  .empty .big { font-size: 34px; margin-bottom: 8px; }
+  .empty b { color: var(--text); display: block; font-size: 15px; margin-bottom: 4px; }
+  .skeleton { height: 66px; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border: 1px solid var(--line); }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+  /* Map */
+  .map-card { overflow: hidden; position: relative; }
+  #map { height: 340px; background: var(--surface-2); }
+  .map-status {
+    position: absolute; left: 12px; bottom: 12px; z-index: 500;
+    background: var(--surface); color: var(--text); border: 1px solid var(--line);
+    padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 600; box-shadow: var(--shadow);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .map-status button { border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+  .leaflet-container { font-family: inherit; }
+  .price-pin {
+    background: var(--surface); color: var(--text); font-weight: 800; font-size: 12px;
+    padding: 4px 8px; border-radius: 999px; white-space: nowrap; border: 2px solid var(--pin, #10b981);
+    box-shadow: 0 4px 12px rgba(0,0,0,.18); transform: translate(-50%, -50%); display: inline-block;
+    transition: transform .15s;
+  }
+  .price-pin.best { background: var(--pin); color: #fff; }
+  .price-pin.sel { transform: translate(-50%, -50%) scale(1.2); z-index: 1000; }
+  .gray-pin { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; border: 2px solid var(--surface); transform: translate(-50%, -50%); }
+  .me-pin { width: 18px; height: 18px; border-radius: 50%; background: #3b82f6; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(59,130,246,.25); transform: translate(-50%, -50%); }
+  .leaflet-popup-content-wrapper { border-radius: 12px; }
+
+  footer { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 24px; padding: 0 4px; }
+  footer a { color: inherit; }
 </style>
 </head>
 <body>
-<header>
-  <h1>⛽ Fuel Finder Austria</h1>
-  <p class="sub">Live prices within 5 km, cheapest first. Data: E-Control Spritpreisrechner.</p>
-</header>
-<main>
-  <div class="controls">
-    <div class="fuel" id="fuel">
-      <button data-type="DIE" class="active">Diesel</button>
-      <button data-type="SUP">Super 95</button>
-      <button data-type="GAS">CNG</button>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17"/><path d="M2 22h14"/><path d="M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M7 7h4"/></svg>
     </div>
-    <button class="btn" id="locate">📍 Use my location</button>
+    <div>
+      <h1>Fuel Finder Austria</h1>
+      <p class="tagline"><span class="live-dot"></span>Live prices within 5 km · cheapest first</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="side">
+      <div class="card controls">
+        <form class="search" id="searchForm">
+          <label class="field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="address" placeholder="Search an address in Austria" autocomplete="off" enterkeyhint="search">
+          </label>
+          <button class="icon-btn" type="button" id="locate" title="Use my location" aria-label="Use my location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+          </button>
+        </form>
+        <div class="segmented" id="fuel">
+          <span class="thumb"></span>
+          <button data-type="DIE" class="active">Diesel</button>
+          <button data-type="SUP">Super 95</button>
+          <button data-type="GAS">CNG</button>
+        </div>
+      </div>
+
+      <div id="hero"></div>
+
+      <div class="list-head" id="listHead" hidden>
+        <h2 id="listTitle">Stations</h2>
+        <div class="sort" id="sort">
+          <button data-sort="price" class="active">Price</button>
+          <button data-sort="distance">Distance</button>
+        </div>
+      </div>
+      <div class="list" id="list">
+        <div class="card empty">
+          <div class="big">⛽</div>
+          <b>Find the cheapest fuel nearby</b>
+          Tap the location button or search an address.
+        </div>
+      </div>
+      <div class="muted-title" id="otherTitle" hidden>No published price</div>
+      <div class="list" id="others"></div>
+    </div>
+
+    <div class="card map-card">
+      <div id="map"></div>
+      <div class="map-status" id="status" hidden></div>
+    </div>
   </div>
-  <div class="controls">
-    <form class="search" id="searchForm">
-      <input id="address" placeholder="…or type an address, e.g. Stephansplatz Wien" autocomplete="off">
-      <button class="btn secondary" type="submit">Search</button>
-    </form>
-  </div>
-  <div id="map"></div>
-  <div id="status">Choose a fuel type, then use your location or search an address.</div>
-  <div class="list" id="list"></div>
-  <h2 id="otherTitle" hidden>Nearby stations without a published price</h2>
-  <div class="list" id="others"></div>
+
   <footer>
-    Prices come from the official Austrian fuel price database (E-Control). Stations must report price changes,
-    but by law the database only shows prices for the cheapest stations in an area, so some stations appear without a price.
-    Map © OpenStreetMap contributors.
+    Prices: official Austrian fuel price database (<a href="https://www.spritpreisrechner.at" target="_blank" rel="noopener">E-Control Spritpreisrechner</a>).
+    By law, prices are only published for the cheapest stations in an area, so some stations show no price.
+    Map: © OpenStreetMap contributors, © CARTO.
   </footer>
-</main>
+</div>
 
 <script>
 const RADIUS_KM = 5;
 const API = 'https://api.e-control.at/sprit/1.0/search/gas-stations/by-address';
-let fuelType = 'DIE';
-let center = null;
+const $ = id => document.getElementById(id);
 
-// Map setup (centered on Austria until we know where the user is)
-const map = L.map('map').setView([47.6, 13.8], 7);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '© OpenStreetMap'
+let fuelType = 'DIE';
+let sortBy = 'price';
+let center = null;
+let data = { priced: [], unpriced: [] };
+let selectedId = null;
+const markers = new Map();
+
+/* ---------- Map ---------- */
+const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const map = L.map('map', { zoomControl: false }).setView([47.6, 13.8], 7);
+L.control.zoom({ position: 'topright' }).addTo(map);
+L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, {
+  maxZoom: 19, subdomains: 'abcd',
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>'
 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
 
-const $ = id => document.getElementById(id);
-const setStatus = t => $('status').textContent = t;
-
-// Straight-line distance in km between two points
+/* ---------- Helpers ---------- */
 function distanceKm(a, b) {
-  const R = 6371, toRad = x => x * Math.PI / 180;
-  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
-  const h = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng/2)**2;
+  const R = 6371, r = x => x * Math.PI / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-
-// The API only returns the ~10 stations nearest to one point, so we ask from
-// the center plus 6 points on a ring around it to cover the whole 5 km area.
+// The API returns ~10 stations nearest to one point, so we also ask
+// from 6 points on a ring around the center to cover the full 5 km.
 function searchPoints(c) {
-  const pts = [c];
-  const ringKm = 3.5;
+  const pts = [c], ring = 3.5;
   for (let i = 0; i < 6; i++) {
-    const angle = (i * 60) * Math.PI / 180;
+    const a = i * Math.PI / 3;
     pts.push({
-      lat: c.lat + (ringKm / 111) * Math.cos(angle),
-      lng: c.lng + (ringKm / (111 * Math.cos(c.lat * Math.PI / 180))) * Math.sin(angle)
+      lat: c.lat + (ring / 111) * Math.cos(a),
+      lng: c.lng + (ring / (111 * Math.cos(c.lat * Math.PI / 180))) * Math.sin(a)
     });
   }
   return pts;
 }
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmt = p => p.toFixed(3).replace('.', ',');
+const navUrl = s => `https://www.google.com/maps/dir/?api=1&destination=${s.location.latitude},${s.location.longitude}`;
+function tierColor(price, min, max) {
+  if (max - min < 0.001) return 'var(--cheap)';
+  const t = (price - min) / (max - min);
+  return t < 0.34 ? 'var(--cheap)' : t < 0.67 ? 'var(--mid)' : 'var(--high)';
+}
+function setStatus(html) {
+  const el = $('status');
+  el.hidden = !html;
+  el.innerHTML = html || '';
+}
 
+/* ---------- Data ---------- */
 async function load() {
   if (!center) return;
+  showSkeleton();
   setStatus('Loading live prices…');
-  $('list').innerHTML = ''; $('others').innerHTML = ''; $('otherTitle').hidden = true;
   try {
     const results = await Promise.all(searchPoints(center).map(p =>
       fetch(`${API}?latitude=${p.lat}&longitude=${p.lng}&fuelType=${fuelType}&includeClosed=false`)
-        .then(r => r.ok ? r.json() : [])
-        .catch(() => [])
+        .then(r => r.ok ? r.json() : []).catch(() => [])
     ));
-    // Merge and remove duplicates
     const byId = new Map();
     results.flat().forEach(s => byId.set(s.id, s));
-    const stations = [...byId.values()]
-      .map(s => ({
-        ...s,
-        km: distanceKm(center, { lat: s.location.latitude, lng: s.location.longitude }),
-        price: (s.prices && s.prices[0]) ? s.prices[0].amount : null
-      }))
-      .filter(s => s.km <= RADIUS_KM);
-
-    const priced = stations.filter(s => s.price !== null).sort((a, b) => a.price - b.price || a.km - b.km);
-    const unpriced = stations.filter(s => s.price === null).sort((a, b) => a.km - b.km);
-    render(priced, unpriced);
+    const all = [...byId.values()].map(s => ({
+      ...s,
+      km: distanceKm(center, { lat: s.location.latitude, lng: s.location.longitude }),
+      price: s.prices && s.prices[0] ? s.prices[0].amount : null
+    })).filter(s => s.km <= RADIUS_KM);
+    data.priced = all.filter(s => s.price !== null);
+    data.unpriced = all.filter(s => s.price === null).sort((a, b) => a.km - b.km);
+    selectedId = null;
+    render(true);
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setStatus(`<span class="live-dot"></span>Updated ${time} <button id="refresh">Refresh</button>`);
+    $('refresh').onclick = load;
   } catch (e) {
-    setStatus('Could not load prices: ' + e.message);
+    setStatus('Could not load prices');
+    $('list').innerHTML = `<div class="card empty"><b>Something went wrong</b>${esc(e.message)}</div>`;
   }
 }
 
-function navLink(s) {
-  return `https://www.google.com/maps/dir/?api=1&destination=${s.location.latitude},${s.location.longitude}`;
+function showSkeleton() {
+  $('hero').innerHTML = '<div class="skeleton" style="height:170px;margin-top:16px"></div>';
+  $('listHead').hidden = true;
+  $('otherTitle').hidden = true;
+  $('others').innerHTML = '';
+  $('list').innerHTML = '<div class="skeleton"></div>'.repeat(5);
 }
 
-function card(s, i, best) {
+/* ---------- Render ---------- */
+function render(fit) {
+  const { priced, unpriced } = data;
+  const byPrice = [...priced].sort((a, b) => a.price - b.price || a.km - b.km);
+  const list = sortBy === 'price' ? byPrice : [...priced].sort((a, b) => a.km - b.km);
+  const min = byPrice.length ? byPrice[0].price : 0;
+  const max = byPrice.length ? byPrice[byPrice.length - 1].price : 0;
+  const avg = byPrice.reduce((s, x) => s + x.price, 0) / (byPrice.length || 1);
+  const rankOf = new Map(byPrice.map((s, i) => [s.id, i + 1]));
+
+  // Hero
+  if (byPrice.length) {
+    const b = byPrice[0];
+    const save = avg - b.price;
+    $('hero').innerHTML = `
+      <div class="card hero">
+        <div class="label">Cheapest nearby</div>
+        <div class="price">€ ${fmt(b.price)}<small>/ L</small></div>
+        <div class="station">${esc(b.name)}</div>
+        <div class="meta">${esc(b.location.address)}, ${esc(b.location.city)} · ${b.km.toFixed(1)} km</div>
+        <div class="row">
+          ${save >= 0.005 ? `<span class="save-chip">€ ${fmt(save)} below local average</span>` : '<span></span>'}
+          <a class="go-btn" href="${navUrl(b)}" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 19-9-9 19-2-8-8-2z"/></svg>
+            Navigate
+          </a>
+        </div>
+      </div>`;
+  } else {
+    $('hero').innerHTML = '';
+  }
+
+  // List
+  $('listHead').hidden = !priced.length;
+  $('listTitle').textContent = `${priced.length} stations with prices`;
+  $('list').innerHTML = '';
+  if (!priced.length) {
+    $('list').innerHTML = `<div class="card empty"><div class="big">🔍</div><b>No prices found within ${RADIUS_KM} km</b>Is this location in Austria?</div>`;
+  }
+  list.forEach((s, i) => $('list').appendChild(stationCard(s, rankOf.get(s.id), min, max, i)));
+
+  $('others').innerHTML = '';
+  $('otherTitle').hidden = !unpriced.length;
+  unpriced.forEach((s, i) => $('others').appendChild(stationCard(s, null, min, max, i)));
+
+  // Map
+  layer.clearLayers();
+  markers.clear();
+  L.circle([center.lat, center.lng], {
+    radius: RADIUS_KM * 1000, color: '#10b981', weight: 1.5, opacity: .6, fillColor: '#10b981', fillOpacity: .05, dashArray: '4 6'
+  }).addTo(layer);
+  L.marker([center.lat, center.lng], { icon: L.divIcon({ className: '', html: '<div class="me-pin"></div>', iconSize: [0, 0] }), zIndexOffset: 2000 }).addTo(layer);
+
+  unpriced.forEach(s => {
+    const m = L.marker([s.location.latitude, s.location.longitude], {
+      icon: L.divIcon({ className: '', html: '<div class="gray-pin"></div>', iconSize: [0, 0] })
+    }).addTo(layer).bindPopup(`<b>${esc(s.name)}</b><br>No published price`);
+    markers.set(s.id, m);
+  });
+  byPrice.slice().reverse().forEach(s => {
+    const best = s.id === byPrice[0].id;
+    const m = L.marker([s.location.latitude, s.location.longitude], {
+      icon: pinIcon(s, tierColor(s.price, min, max), best, false),
+      zIndexOffset: best ? 1000 : 0
+    }).addTo(layer);
+    m.on('click', () => select(s.id, false));
+    m._fuel = { s, color: tierColor(s.price, min, max), best };
+    markers.set(s.id, m);
+  });
+
+  if (fit) map.flyToBounds(L.latLng(center.lat, center.lng).toBounds(RADIUS_KM * 2000), { duration: .8 });
+}
+
+function pinIcon(s, color, best, sel) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="price-pin${best ? ' best' : ''}${sel ? ' sel' : ''}" style="--pin:${color}">${fmt(s.price)}</div>`,
+    iconSize: [0, 0]
+  });
+}
+
+function stationCard(s, rank, min, max, i) {
   const el = document.createElement('div');
-  el.className = 'station' + (best ? ' best' : '');
+  el.className = 'card station' + (s.price === null ? ' dim' : '');
+  el.dataset.id = s.id;
+  el.style.animationDelay = `${Math.min(i, 12) * 30}ms`;
+  const color = s.price !== null ? tierColor(s.price, min, max) : '';
+  const diff = s.price !== null ? s.price - min : null;
   el.innerHTML = `
-    <div class="rank">${i}</div>
+    <div class="rank">${rank ?? '–'}</div>
     <div class="info">
       <div class="name"></div>
       <div class="addr"></div>
-      <a class="nav" target="_blank" rel="noopener" href="${navLink(s)}">Navigate in Google Maps ↗</a>
+      <div class="chips">
+        <span class="chip">${s.km.toFixed(1)} km</span>
+        <span class="chip nav"><a href="${navUrl(s)}" target="_blank" rel="noopener">Navigate ↗</a></span>
+      </div>
     </div>
-    <div class="price">${s.price !== null ? '€ ' + s.price.toFixed(3) : '–'}<small>${s.km.toFixed(1)} km</small></div>`;
+    <div class="price-col">
+      ${s.price !== null
+        ? `<div class="price-val"><span class="tier" style="background:${color}"></span>€ ${fmt(s.price)}</div>
+           <div class="diff${diff < 0.0005 ? ' best' : ''}">${diff < 0.0005 ? 'Cheapest' : '+ ' + fmt(diff)}</div>`
+        : '<div class="diff">no price</div>'}
+    </div>`;
   el.querySelector('.name').textContent = s.name;
   el.querySelector('.addr').textContent = `${s.location.address}, ${s.location.postalCode} ${s.location.city}`;
+  el.addEventListener('click', e => { if (!e.target.closest('a')) select(s.id, true); });
   return el;
 }
 
-function render(priced, unpriced) {
-  layer.clearLayers();
-  L.circle([center.lat, center.lng], { radius: RADIUS_KM * 1000, color: '#1a7f4b', weight: 1, fillOpacity: 0.04 }).addTo(layer);
-  L.circleMarker([center.lat, center.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(layer).bindPopup('You are here');
-
-  priced.forEach((s, i) => {
-    $('list').appendChild(card(s, i + 1, i === 0));
-    L.marker([s.location.latitude, s.location.longitude]).addTo(layer)
-      .bindPopup(`<b>${i + 1}. ${escapeHtml(s.name)}</b><br>€ ${s.price.toFixed(3)} · ${s.km.toFixed(1)} km`);
-  });
-  unpriced.forEach(s => {
-    $('others').appendChild(card(s, '·', false));
-    L.circleMarker([s.location.latitude, s.location.longitude], { radius: 5, color: '#9ca3af', fillOpacity: 0.6 }).addTo(layer)
-      .bindPopup(`${escapeHtml(s.name)}<br>no published price`);
-  });
-  $('otherTitle').hidden = unpriced.length === 0;
-  map.fitBounds(L.latLng(center.lat, center.lng).toBounds(RADIUS_KM * 2000));
-
-  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  setStatus(priced.length
-    ? `${priced.length} stations with prices within ${RADIUS_KM} km · updated ${time}`
-    : `No prices found within ${RADIUS_KM} km. Is this location in Austria?`);
+function select(id, fromList) {
+  // un-highlight previous
+  if (selectedId && markers.get(selectedId)?._fuel) {
+    const p = markers.get(selectedId);
+    p.setIcon(pinIcon(p._fuel.s, p._fuel.color, p._fuel.best, false));
+    p.setZIndexOffset(p._fuel.best ? 1000 : 0);
+  }
+  selectedId = id;
+  document.querySelectorAll('.station').forEach(c => c.classList.toggle('selected', c.dataset.id == id));
+  const m = markers.get(id);
+  if (!m) return;
+  if (m._fuel) { m.setIcon(pinIcon(m._fuel.s, m._fuel.color, m._fuel.best, true)); m.setZIndexOffset(3000); }
+  else m.openPopup();
+  if (fromList) map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 14), { duration: .6 });
+  else document.querySelector(`.station[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function escapeHtml(t) {
-  return t.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-}
-
-// Fuel type buttons
+/* ---------- Controls ---------- */
 $('fuel').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('#fuel button').forEach(x => x.classList.toggle('active', x === b));
+  const btns = [...document.querySelectorAll('#fuel button')];
+  btns.forEach(x => x.classList.toggle('active', x === b));
+  document.querySelector('#fuel .thumb').style.transform = `translateX(${btns.indexOf(b) * 100}%)`;
   fuelType = b.dataset.type;
   load();
 });
 
-// Use device location
+$('sort').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#sort button').forEach(x => x.classList.toggle('active', x === b));
+  sortBy = b.dataset.sort;
+  render(false);
+});
+
 $('locate').addEventListener('click', () => {
-  if (!navigator.geolocation) return setStatus('Your browser does not support location.');
+  if (!navigator.geolocation) return setStatus('Location not supported');
+  const btn = $('locate');
+  btn.classList.add('loading');
   setStatus('Getting your location…');
   navigator.geolocation.getCurrentPosition(
-    pos => { center = { lat: pos.coords.latitude, lng: pos.coords.longitude }; load(); },
-    () => setStatus('Location not available. Please type an address instead.'),
+    pos => { btn.classList.remove('loading'); center = { lat: pos.coords.latitude, lng: pos.coords.longitude }; load(); },
+    () => { btn.classList.remove('loading'); setStatus('Location unavailable – search an address instead'); },
     { enableHighAccuracy: true, timeout: 10000 }
   );
 });
 
-// Address search (free OpenStreetMap geocoder, Austria only)
 $('searchForm').addEventListener('submit', async e => {
   e.preventDefault();
   const q = $('address').value.trim(); if (!q) return;
+  $('address').blur();
   setStatus('Looking up address…');
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=at&q=${encodeURIComponent(q)}`);
     const j = await r.json();
-    if (!j.length) return setStatus('Address not found in Austria.');
+    if (!j.length) return setStatus('Address not found in Austria');
     center = { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon) };
     load();
-  } catch (err) { setStatus('Address lookup failed: ' + err.message); }
+  } catch (err) { setStatus('Address lookup failed'); }
 });
 </script>
 </body>
