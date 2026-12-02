@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Finder Austria</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --green:#1a7f4b; --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#6b7280; --line:#e5e7eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:16px 16px 8px; max-width:760px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  .sub { color:var(--muted); font-size:14px; margin:0; }
+  main { max-width:760px; margin:0 auto; padding:8px 16px 32px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .fuel { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--card); }
+  .fuel button { border:0; background:none; padding:10px 14px; font-size:15px; cursor:pointer; color:var(--text); }
+  .fuel button.active { background:var(--green); color:#fff; }
+  .btn { border:0; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; background:var(--green); color:#fff; }
+  .btn.secondary { background:var(--card); color:var(--text); border:1px solid var(--line); }
+  .search { display:flex; gap:8px; flex:1 1 260px; }
+  .search input { flex:1; padding:10px 12px; font-size:15px; border:1px solid var(--line); border-radius:10px; min-width:0; }
+  #map { height:300px; border-radius:12px; border:1px solid var(--line); margin-bottom:12px; }
+  #status { color:var(--muted); font-size:14px; margin:8px 0; min-height:20px; }
+  .list { display:flex; flex-direction:column; gap:8px; }
+  .station { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .rank { width:28px; height:28px; border-radius:50%; background:#eef2f6; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:14px; flex:none; }
+  .station.best .rank { background:var(--green); color:#fff; }
+  .info { flex:1; min-width:0; }
+  .name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .addr { color:var(--muted); font-size:13px; }
+  .price { font-size:20px; font-weight:700; text-align:right; white-space:nowrap; }
+  .price small { display:block; font-size:12px; font-weight:400; color:var(--muted); }
+  .nav { font-size:13px; color:var(--green); text-decoration:none; white-space:nowrap; }
+  h2 { font-size:15px; margin:20px 0 8px; color:var(--muted); font-weight:600; }
+  footer { color:var(--muted); font-size:12px; margin-top:24px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⛽ Fuel Finder Austria</h1>
+  <p class="sub">Live prices within 5 km, cheapest first. Data: E-Control Spritpreisrechner.</p>
+</header>
+<main>
+  <div class="controls">
+    <div class="fuel" id="fuel">
+      <button data-type="DIE" class="active">Diesel</button>
+      <button data-type="SUP">Super 95</button>
+      <button data-type="GAS">CNG</button>
+    </div>
+    <button class="btn" id="locate">📍 Use my location</button>
+  </div>
+  <div class="controls">
+    <form class="search" id="searchForm">
+      <input id="address" placeholder="…or type an address, e.g. Stephansplatz Wien" autocomplete="off">
+      <button class="btn secondary" type="submit">Search</button>
+    </form>
+  </div>
+  <div id="map"></div>
+  <div id="status">Choose a fuel type, then use your location or search an address.</div>
+  <div class="list" id="list"></div>
+  <h2 id="otherTitle" hidden>Nearby stations without a published price</h2>
+  <div class="list" id="others"></div>
+  <footer>
+    Prices come from the official Austrian fuel price database (E-Control). Stations must report price changes,
+    but by law the database only shows prices for the cheapest stations in an area, so some stations appear without a price.
+    Map © OpenStreetMap contributors.
+  </footer>
+</main>
+
+<script>
+const RADIUS_KM = 5;
+const API = 'https://api.e-control.at/sprit/1.0/search/gas-stations/by-address';
+let fuelType = 'DIE';
+let center = null;
+
+// Map setup (centered on Austria until we know where the user is)
+const map = L.map('map').setView([47.6, 13.8], 7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap'
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+const $ = id => document.getElementById(id);
+const setStatus = t => $('status').textContent = t;
+
+// Straight-line distance in km between two points
+function distanceKm(a, b) {
+  const R = 6371, toRad = x => x * Math.PI / 180;
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// The API only returns the ~10 stations nearest to one point, so we ask from
+// the center plus 6 points on a ring around it to cover the whole 5 km area.
+function searchPoints(c) {
+  const pts = [c];
+  const ringKm = 3.5;
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * 60) * Math.PI / 180;
+    pts.push({
+      lat: c.lat + (ringKm / 111) * Math.cos(angle),
+      lng: c.lng + (ringKm / (111 * Math.cos(c.lat * Math.PI / 180))) * Math.sin(angle)
+    });
+  }
+  return pts;
+}
+
+async function load() {
+  if (!center) return;
+  setStatus('Loading live prices…');
+  $('list').innerHTML = ''; $('others').innerHTML = ''; $('otherTitle').hidden = true;
+  try {
+    const results = await Promise.all(searchPoints(center).map(p =>
+      fetch(`${API}?latitude=${p.lat}&longitude=${p.lng}&fuelType=${fuelType}&includeClosed=false`)
+        .then(r => r.ok ? r.json() : [])
+        .catch(() => [])
+    ));
+    // Merge and remove duplicates
+    const byId = new Map();
+    results.flat().forEach(s => byId.set(s.id, s));
+    const stations = [...byId.values()]
+      .map(s => ({
+        ...s,
+        km: distanceKm(center, { lat: s.location.latitude, lng: s.location.longitude }),
+        price: (s.prices && s.prices[0]) ? s.prices[0].amount : null
+      }))
+      .filter(s => s.km <= RADIUS_KM);
+
+    const priced = stations.filter(s => s.price !== null).sort((a, b) => a.price - b.price || a.km - b.km);
+    const unpriced = stations.filter(s => s.price === null).sort((a, b) => a.km - b.km);
+    render(priced, unpriced);
+  } catch (e) {
+    setStatus('Could not load prices: ' + e.message);
+  }
+}
+
+function navLink(s) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${s.location.latitude},${s.location.longitude}`;
+}
+
+function card(s, i, best) {
+  const el = document.createElement('div');
+  el.className = 'station' + (best ? ' best' : '');
+  el.innerHTML = `
+    <div class="rank">${i}</div>
+    <div class="info">
+      <div class="name"></div>
+      <div class="addr"></div>
+      <a class="nav" target="_blank" rel="noopener" href="${navLink(s)}">Navigate in Google Maps ↗</a>
+    </div>
+    <div class="price">${s.price !== null ? '€ ' + s.price.toFixed(3) : '–'}<small>${s.km.toFixed(1)} km</small></div>`;
+  el.querySelector('.name').textContent = s.name;
+  el.querySelector('.addr').textContent = `${s.location.address}, ${s.location.postalCode} ${s.location.city}`;
+  return el;
+}
+
+function render(priced, unpriced) {
+  layer.clearLayers();
+  L.circle([center.lat, center.lng], { radius: RADIUS_KM * 1000, color: '#1a7f4b', weight: 1, fillOpacity: 0.04 }).addTo(layer);
+  L.circleMarker([center.lat, center.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(layer).bindPopup('You are here');
+
+  priced.forEach((s, i) => {
+    $('list').appendChild(card(s, i + 1, i === 0));
+    L.marker([s.location.latitude, s.location.longitude]).addTo(layer)
+      .bindPopup(`<b>${i + 1}. ${escapeHtml(s.name)}</b><br>€ ${s.price.toFixed(3)} · ${s.km.toFixed(1)} km`);
+  });
+  unpriced.forEach(s => {
+    $('others').appendChild(card(s, '·', false));
+    L.circleMarker([s.location.latitude, s.location.longitude], { radius: 5, color: '#9ca3af', fillOpacity: 0.6 }).addTo(layer)
+      .bindPopup(`${escapeHtml(s.name)}<br>no published price`);
+  });
+  $('otherTitle').hidden = unpriced.length === 0;
+  map.fitBounds(L.latLng(center.lat, center.lng).toBounds(RADIUS_KM * 2000));
+
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  setStatus(priced.length
+    ? `${priced.length} stations with prices within ${RADIUS_KM} km · updated ${time}`
+    : `No prices found within ${RADIUS_KM} km. Is this location in Austria?`);
+}
+
+function escapeHtml(t) {
+  return t.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+// Fuel type buttons
+$('fuel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#fuel button').forEach(x => x.classList.toggle('active', x === b));
+  fuelType = b.dataset.type;
+  load();
+});
+
+// Use device location
+$('locate').addEventListener('click', () => {
+  if (!navigator.geolocation) return setStatus('Your browser does not support location.');
+  setStatus('Getting your location…');
+  navigator.geolocation.getCurrentPosition(
+    pos => { center = { lat: pos.coords.latitude, lng: pos.coords.longitude }; load(); },
+    () => setStatus('Location not available. Please type an address instead.'),
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
+// Address search (free OpenStreetMap geocoder, Austria only)
+$('searchForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('address').value.trim(); if (!q) return;
+  setStatus('Looking up address…');
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=at&q=${encodeURIComponent(q)}`);
+    const j = await r.json();
+    if (!j.length) return setStatus('Address not found in Austria.');
+    center = { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon) };
+    load();
+  } catch (err) { setStatus('Address lookup failed: ' + err.message); }
+});
+</script>
+</body>
+</html>
